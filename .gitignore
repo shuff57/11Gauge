@@ -28,3 +28,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local Wrangler state: local databases with users, sessions and keys. Never commit.
+.wrangler/
