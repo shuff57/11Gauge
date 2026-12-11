@@ -21,12 +21,12 @@ binding = "AI"
 [[d1_databases]]
 binding = "USERS_DB"
 database_name = "users-db"
-database_id = "fedecc09-ebc1-4655-8a05-d19f51e3988a"
+database_id = "195badd3-afa2-48e1-84ea-b42d49c5dbd5"
 
 [[d1_databases]]
 binding = "KEY_STORE"
 database_name = "users-db"
-database_id = "fedecc09-ebc1-4655-8a05-d19f51e3988a"
+database_id = "195badd3-afa2-48e1-84ea-b42d49c5dbd5"
 
 [[r2_buckets]]
 binding = "PRIMARY_SOURCES"
