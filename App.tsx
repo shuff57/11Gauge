@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, Suspense } from 'react';
+import { useObjectUrls } from './hooks/useObjectUrls';
 import { ImageCropper } from './components/ImageCropper';
 import { makePromptHumanReadable } from './utils/prompt';
 // Debug panel utility
@@ -128,7 +129,7 @@ export default function App() {
     }
   });
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const previewUrls = useObjectUrls(selectedFiles);
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const primaryFile = selectedFiles[activeIndex] || null;
@@ -149,6 +150,11 @@ export default function App() {
   const [progressLog, setProgressLog] = useState<string[]>([]);
   const [hasUsedDemo, setHasUsedDemo] = useState(false);
   const [cropTarget, setCropTarget] = useState<{ url: string; index: number } | null>(null);
+  const activeCrop = useRef(cropTarget);
+  React.useLayoutEffect(() => {
+    activeCrop.current = cropTarget;
+    return () => { activeCrop.current = null; };
+  }, [cropTarget]);
 
   // Check demo usage on mount
   useEffect(() => {
@@ -540,12 +546,7 @@ export default function App() {
     }
 
     setSelectedFiles(list);
-    // Build preview URLs for each selected file
-    const urls = list.map((file) => URL.createObjectURL(file));
-    setPreviewUrls((prev) => {
-      prev.forEach((url) => URL.revokeObjectURL(url));
-      return urls;
-    });
+    setCropTarget(null);
     setActiveIndex(0);
     setMediaKind(primaryKind);
     setResult(null);
@@ -576,10 +577,7 @@ export default function App() {
   const handleReset = () => {
     setSelectedFiles([]);
     setMediaKind(null);
-    setPreviewUrls((prev) => {
-      prev.forEach((url) => URL.revokeObjectURL(url));
-      return [];
-    });
+    setCropTarget(null);
     setActiveIndex(0);
     setResult(null);
     setReasoningTrace(null);
@@ -629,8 +627,10 @@ export default function App() {
   };
 
   const handleCropComplete = (croppedBlob: Blob) => {
-    if (!cropTarget) return;
-    
+    // Canvas encoding can finish after the dialog was closed or replaced.
+    if (!cropTarget || activeCrop.current !== cropTarget) return;
+    activeCrop.current = null;
+
     const newFile = new File([croppedBlob], selectedFiles[cropTarget.index].name, {
       type: 'image/jpeg',
       lastModified: Date.now(),
@@ -639,14 +639,6 @@ export default function App() {
     const newFiles = [...selectedFiles];
     newFiles[cropTarget.index] = newFile;
     setSelectedFiles(newFiles);
-
-    const newUrl = URL.createObjectURL(newFile);
-    setPreviewUrls((prev) => {
-      const next = [...prev];
-      URL.revokeObjectURL(next[cropTarget.index]);
-      next[cropTarget.index] = newUrl;
-      return next;
-    });
 
     setCropTarget(null);
   };
@@ -1010,25 +1002,6 @@ export default function App() {
                 </p>
               </div>
 
-              {/* Thumbnail grid for multiple photos */}
-              {mediaKind === 'image' && previewUrls.length > 1 && (
-                <div className="flex flex-wrap gap-2 justify-center px-1">
-                  {previewUrls.map((url, idx) => (
-                    <button
-                      key={url}
-                      onClick={() => setActiveIndex(idx)}
-                      className={`relative w-20 h-20 rounded-lg overflow-hidden border transition-all ${idx === activeIndex ? 'border-white shadow-[0_0_0_2px_rgba(255,255,255,0.25)]' : 'border-zinc-800 hover:border-zinc-600'}`}
-                      aria-label={`Select photo ${idx + 1}`}
-                    >
-                      <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
-                      {idx === activeIndex && (
-                        <span className="absolute inset-0 ring-2 ring-white/60 pointer-events-none" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-              
               {!user && hasUsedDemo ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-6">
                   <div className="w-full max-w-xs p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 text-center backdrop-blur-sm">
@@ -1127,6 +1100,26 @@ export default function App() {
                   )}
                 </div>
               </div>
+
+              {/* Thumbnail grid for multiple photos */}
+              {mediaKind === 'image' && previewUrls.length > 1 && (
+                <div className="flex flex-wrap gap-2 justify-center px-1">
+                  {previewUrls.map((url, idx) => (
+                    <button
+                      key={idx}
+                      aria-pressed={idx === activeIndex}
+                      onClick={() => setActiveIndex(idx)}
+                      className={`relative w-20 h-20 rounded-lg overflow-hidden border transition-all ${idx === activeIndex ? 'border-white shadow-[0_0_0_2px_rgba(255,255,255,0.25)]' : 'border-zinc-800 hover:border-zinc-600'}`}
+                      aria-label={`Select photo ${idx + 1}`}
+                    >
+                      <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                      {idx === activeIndex && (
+                        <span className="absolute inset-0 ring-2 ring-white/60 pointer-events-none" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {isAnalyzing && videoProgressPercent !== null && (
                 <div className="space-y-3 animate-in fade-in duration-300">
